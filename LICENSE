@@ -20,12 +20,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
 
-NOTE ON THIRD-PARTY CONTENT
-The reaction GIFs bundled in src/assets/reactions/ are sourced from
-nekos.best (https://nekos.best) and remain property of their original
-creators. Attribution is not required by nekos.best but is appreciated;
-their Terms and Conditions (https://docs.nekos.best/legal/tos.html) apply:
-non-commercial use only, do not remove or obscure credits/attribution.
-This MIT license covers the Unbanded code only, not those GIF assets.

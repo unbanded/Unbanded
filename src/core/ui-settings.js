@@ -17,6 +17,17 @@ BandUI.prototype._injectSettings = function () {
   this.settingsVisible = false;
   el.addEventListener('click', function (e) { self._settingsClick(e); });
   el.addEventListener('change', function (e) { self._settingsChange(e); });
+  el.addEventListener('keydown', function (e) {
+    try {
+      var k = e.key;
+      if (k !== 'Enter' && k !== ' ') return;
+      var sw = e.target && e.target.closest ? e.target.closest('.bt-plugin-switch') : null;
+      if (!sw) return;
+      e.preventDefault();
+      var cb = sw.querySelector ? sw.querySelector('input[data-act="plugin-toggle"]') : null;
+      if (cb) { cb.checked = !cb.checked; self._settingsClick({ target: cb }); }
+    } catch (err) {}
+  });
   this._switchSettingsTab(this._settingsTab || 'general');
 };
 
@@ -109,7 +120,7 @@ BandUI.prototype._settingsMarkup = function () {
 
         '<section class="bt-page" data-page="about" hidden>' +
           '<div class="bt-set-card">' +
-            '<div class="bt-set-hint">' + _t('about.desc', 'Unbanded — Vencord-style plugin loader for BAND (band.us). Commands: /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet: algorithm <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encoder <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embedded (no CDN, CSP-compatible band.us).<br>Reaction GIFs from <a href="https://nekos.best" target="_blank" rel="noopener" style="color:var(--btt-accent)">nekos.best</a> (non-commercial content, attribution appreciated).<br>MIT License · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>') + '</div>' +
+            '<div class="bt-set-hint">' + _t('about.desc', 'Unbanded — Vencord-style plugin loader for BAND (band.us). Commands: /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet: algorithm <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encoder <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embedded (no CDN, CSP-compatible band.us).<br>MIT License · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>') + '</div>' +
             '<div class="bt-set-row"><span class="bt-badge" id="bt-set-stat-plugins">? plugins</span><span class="bt-badge" id="bt-set-stat-commands">? commands</span><span class="bt-badge" id="bt-set-stat-themes">? themes</span></div>' +
           '</div>' +
         '</section>' +
@@ -179,6 +190,14 @@ BandUI.prototype._injectSettingsCss2 = function () {
     '.bt-badge{font-size:10px;padding:2px 7px;border-radius:99px;background:var(--btt-surface-2,#2f3e4e);color:var(--btt-muted,#aab7c4);border:1px solid var(--btt-border,#3d4f60)}' +
     '.bt-badge-on{background:rgba(0,184,148,.15);color:#00b894;border-color:rgba(0,184,148,.4)}' +
     '.bt-badge-off{background:rgba(214,48,49,.15);color:#ff7675;border-color:rgba(214,48,49,.4)}' +
+    '.bt-set-item-off{opacity:.58}' +
+    '.bt-plugin-switch{position:relative;display:inline-flex;width:42px;height:24px;flex:0 0 auto;cursor:pointer}' +
+    '.bt-plugin-switch input{opacity:0;width:0;height:0;position:absolute;pointer-events:none}' +
+    '.bt-plugin-slider{position:absolute;inset:0;border-radius:999px;background:rgba(255,255,255,.18);transition:background .2s,border-color .2s;border:1px solid var(--btt-border,#3d4f60);pointer-events:none}' +
+    '.bt-plugin-slider:before{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;border-radius:50%;background:#fff;transition:transform .2s}' +
+    '.bt-plugin-switch input:checked + .bt-plugin-slider{background:var(--btt-accent,#6c5ce7);border-color:var(--btt-accent,#6c5ce7)}' +
+    '.bt-plugin-switch input:checked + .bt-plugin-slider:before{transform:translateX(18px)}' +
+    '.bt-plugin-switch-builtin{opacity:.85}' +
     '.bt-set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}' +
     '.bt-theme-card{border:1px solid var(--btt-border,#3d4f60);border-radius:10px;padding:12px;background:var(--btt-bg,#232f3e);display:flex;flex-direction:column;gap:8px}' +
     '.bt-theme-card.bt-theme-active{border-color:var(--btt-accent,#6c5ce7);box-shadow:0 0 0 1px var(--btt-accent,#6c5ce7)}' +
@@ -257,6 +276,10 @@ BandUI.prototype._renderSettingsCss = function () {
   if (ta) ta.value = window.BTTStyles.get();
 };
 
+BandUI.prototype._refreshSettingsStats = function () {
+  try { this._renderSettingsAbout(); } catch (e) {}
+};
+
 BandUI.prototype._renderSettingsAbout = function () {
   var _t2 = (window.BTTI18n && typeof window.BTTI18n.t === 'function') ? window.BTTI18n.t.bind(window.BTTI18n) : function (k, p) { return k; };
   var p = document.getElementById('bt-set-stat-plugins');
@@ -289,21 +312,33 @@ BandUI.prototype.renderSettingsPlugins = function () {
     var entry = pair[1];
     var row = document.createElement('div');
     row.className = 'bt-set-item';
+    var isOn = entry.enabled !== false;
+    row.className = 'bt-set-item' + (isOn ? '' : ' bt-set-item-off');
     var info = document.createElement('div');
     info.className = 'bt-idx';
     info.innerHTML = '<div class="bt-iname">' + escapeHtml(entry.spec.name) + ' ' +
-      '<span class="bt-badge' + (entry.enabled ? ' bt-badge-on' : ' bt-badge-off') + '">' + (entry.enabled ? _t('plg.active', 'active') : _t('plg.inactive', 'inactive')) + '</span>' +
+      '<span class="bt-badge ' + (isOn ? 'bt-badge-on' : 'bt-badge-off') + '">' + (isOn ? _t('plg.active', 'active') : _t('plg.disabled', 'disabled')) + '</span>' +
       '<span class="bt-badge">' + escapeHtml(sourceLabel[entry.source] || 'URL') + '</span></div>' +
       '<div class="bt-idesc">' + escapeHtml(descOf(entry.spec)) + ' · v' + escapeHtml(entry.spec.version || '?') + ' · ' + escapeHtml(id) + '</div>';
     row.appendChild(info);
+    var tog = document.createElement('div');
+    tog.className = 'bt-plugin-switch' + (entry.builtin ? ' bt-plugin-switch-builtin' : '');
+    tog.setAttribute('role', 'switch');
+    tog.setAttribute('aria-checked', isOn ? 'true' : 'false');
+    tog.setAttribute('tabindex', '0');
+    tog.title = isOn ? _t('plg.disable', 'Disable') : _t('plg.enable', 'Enable');
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!isOn;
+    cb.tabIndex = -1;
+    cb.setAttribute('data-act', 'plugin-toggle');
+    cb.setAttribute('data-id', id);
+    var slider = document.createElement('span');
+    slider.className = 'bt-plugin-slider';
+    tog.appendChild(cb);
+    tog.appendChild(slider);
+    row.appendChild(tog);
     if (!entry.builtin) {
-      var tog = document.createElement('button');
-      tog.type = 'button';
-      tog.className = 'bt-btn bt-btn-ghost bt-btn-sm';
-      tog.textContent = entry.enabled ? _t('plg.disable', 'Disable') : _t('plg.enable', 'Enable');
-      tog.setAttribute('data-act', 'plugin-toggle');
-      tog.setAttribute('data-id', id);
-      row.appendChild(tog);
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'bt-btn bt-btn-danger bt-btn-sm';
@@ -399,6 +434,13 @@ BandUI.prototype._settingsClick = function (e) {
   }
   // actions (data-act)
   var actEl = this._findAct(t);
+  if (!actEl) {
+    var sw = t && t.closest ? t.closest('.bt-plugin-switch') : null;
+    if (sw) {
+      var swCb = sw.querySelector ? sw.querySelector('input[data-act="plugin-toggle"]') : null;
+      if (swCb) { swCb.checked = !swCb.checked; actEl = swCb; }
+    }
+  }
   if (!actEl) return;
   var act = actEl.getAttribute('data-act');
   var id = actEl.getAttribute('data-id');
@@ -422,6 +464,7 @@ BandUI.prototype._settingsClick = function (e) {
     case 'plugin-toggle':
       this.pm.setEnabled(id, !this.pm.isEnabled(id));
       this.renderSettingsPlugins();
+      this._refreshSettingsStats();
       return;
     case 'plugin-remove':
       this.pm.unloadPlugin(id);

@@ -7,8 +7,6 @@
 var BTTI18n = (function () {
   'use strict';
 
-  // Cats du plugin reactions — garder synchronisé avec src/plugins/reactions.js.
-  var REACTION_RE = /^(hug|cuddle|slap|tickle|kiss|poke|bonk|dance|wave|blush|smile|smug|cry|nom|yeet|wink|laugh|happy)$/;
 
   var EN = {};
   Object.assign(EN, {
@@ -61,10 +59,13 @@ var BTTI18n = (function () {
     'plg.installed': 'Installed plugins',
     'plg.active': 'active',
     'plg.inactive': 'inactive',
+    'plg.disabled': 'disabled',
     'plg.srcFile': 'File',
     'plg.srcBuiltin': 'Built-in',
     'plg.enable': 'Enable',
     'plg.disable': 'Disable',
+    'plg.builtinAlwaysOn': 'Built-in plugin',
+    'plg.cmdDisabled': 'Plugin disabled: {name}',
     'plg.delete': 'Delete',
     'plg.none': 'No plugin loaded.',
     'plg.imported': 'Plugin imported: {name}',
@@ -72,10 +73,11 @@ var BTTI18n = (function () {
     'plg.removed': 'Plugin removed',
     'plg.added': 'Plugin added: {name}',
     'plg.failed': 'Plugin failed: {msg}',
+    'plg.desc.pat': 'Generates a pet-pet GIF to send in the conversation (aDu/pet-pet-gif)',
     'plg.desc.petpet': 'Generates a pet-pet GIF to send in the conversation (aDu/pet-pet-gif)',
-    'plg.desc.reactions': 'Fun commands: hug/cuddle/slap/kiss GIFs from the reaction bank (CDN with fallback)',
     'plg.desc.games': 'Local mini-games: magic 8ball, /roll dice, coin flip, random pick',
     'plg.desc.tools': 'Tools: /remind reminders, text emotes (/shrug, /tableflip…)',
+    'plg.desc.messagelogger': 'Archives messages and shows deleted ones in red',
     'err.needUrl': 'Paste a URL first',
     'thm.import': 'Import a theme',
     'thm.importUrl': 'Import (URL)',
@@ -122,8 +124,8 @@ var BTTI18n = (function () {
     'cmd.debug': 'Unbanded diagnostics (selectors, DOM, state)',
     'cmd.version': 'Shows Unbanded\'s version',
     'cmd.clear': 'Clears the displayed toasts',
-    'cmd.react.desc': 'Sends a « {cat} » GIF to someone',
-    'cmd.react.usage': '/{cat} [user] — required in group chats',
+    'cmd.msglog': 'Message logger status / controls',
+    'cmd.msglog.usage': '/msglog [on|off|clear]',
     'cmd.8ball': 'Magic 8-ball answers your question',
     'cmd.8ball.usage': '/8ball <question>',
     'cmd.roll': 'Rolls dice',
@@ -140,7 +142,7 @@ var BTTI18n = (function () {
     'cmd.unflip': 'Unflips the table',
     'cmd.lenny': 'Lenny face ( ͡° ͜ʖ ͡°)',
     'css.placeholder': '/* your CSS, applied live to band.us */',
-    'about.desc': 'Unbanded — Vencord-style plugin loader for BAND (band.us). Commands: /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet: algorithm <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encoder <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embedded (no CDN, CSP-compatible band.us).<br>Reaction GIFs from <a href="https://nekos.best" target="_blank" rel="noopener" style="color:var(--btt-accent)">nekos.best</a> (non-commercial content, attribution appreciated).<br>MIT License · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>',
+    'about.desc': 'Unbanded — Vencord-style plugin loader for BAND (band.us). Commands: /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet: algorithm <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encoder <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embedded (no CDN, CSP-compatible band.us).<br>MIT License · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>',
     'thm.default': 'Default (Violet)',
     'thm.midnight': 'Midnight',
     'thm.dracula': 'Dracula',
@@ -161,11 +163,6 @@ var BTTI18n = (function () {
     'pp.notFound': 'User not found: {name}',
     'pp.noAvatar': 'No avatar found for {name}',
     'pp.noGenerator': 'GIF generator unavailable',
-    'rx.generating': '⏳ Looking for a « {cat} » GIF for {who}…',
-    'rx.sent': '✅ « {cat} » GIF sent to {who}',
-    'rx.fallback': '⚠ GIF unavailable ({msg}) — nothing was sent',
-    'rx.needUser': 'In group chats a user is required: /{cat} @name',
-    'rx.notFound': 'User not found: {name}',
     'gm.needQuestion': 'Ask a question: /8ball will I win?',
     'gm.badDice': 'Invalid format: /roll 2d20+5 (max 20 dice, max 1000 sides)',
     'gm.8ballOut': '🎱 {q} → {a}',
@@ -183,6 +180,16 @@ var BTTI18n = (function () {
     'tl.when.h': '{n} h',
     'tl.when.m': '{n} min',
     'tl.when.s': '{n} s',
+    'msglog.unknown': 'Unknown',
+    'msglog.deletedLabel': 'Deleted message',
+    'msglog.empty': '(empty message)',
+    'msglog.cleared': 'Message archive cleared',
+    'msglog.enabled': 'Message logger enabled',
+    'msglog.disabled': 'Message logger disabled',
+    'msglog.status': 'Message logger: {state} — {a} archived, {d} deleted detected',
+    'msglog.stateOn': 'ON',
+    'msglog.stateOff': 'OFF',
+    'msglog.usage': 'Usage: /msglog [on|off|clear]',
     'demo.title': 'Unbanded (demo mode)',
     'demo.desc': 'You are not on band.us. Real actions do not work outside of BAND.',
     'demo.open': '⚙ Open Unbanded',
@@ -255,10 +262,13 @@ var BTTI18n = (function () {
     'plg.installed': 'Plugins installés',
     'plg.active': 'actif',
     'plg.inactive': 'inactif',
+    'plg.disabled': 'désactivé',
     'plg.srcFile': 'Fichier',
     'plg.srcBuiltin': 'Intégré',
     'plg.enable': 'Activer',
     'plg.disable': 'Désactiver',
+    'plg.builtinAlwaysOn': 'Plugin intégré',
+    'plg.cmdDisabled': 'Plugin désactivé : {name}',
     'plg.delete': 'Supprimer',
     'plg.none': 'Aucun plugin chargé.',
     'plg.imported': 'Plugin importé : {name}',
@@ -266,10 +276,11 @@ var BTTI18n = (function () {
     'plg.removed': 'Plugin supprimé',
     'plg.added': 'Plugin ajouté : {name}',
     'plg.failed': 'Échec plugin : {msg}',
+    'plg.desc.pat': "Génère un GIF pet-pet à envoyer dans la conversation (aDu/pet-pet-gif)",
     'plg.desc.petpet': "Génère un GIF pet-pet à envoyer dans la conversation (aDu/pet-pet-gif)",
-    'plg.desc.reactions': 'Commandes fun : GIF hug/cuddle/slap/kiss/… depuis la banque de réactions (CDN avec repli)',
     'plg.desc.games': 'Mini-jeux locaux : boule magique 8ball, dés /roll, pile ou face, choix aléatoire',
     'plg.desc.tools': 'Outils : rappels /remind, emotes texte (/shrug, /tableflip…)',
+    'plg.desc.messagelogger': 'Archive les messages et affiche en rouge ceux qui sont supprimés',
     'err.needUrl': "Colle d'abord une URL",
     'thm.import': 'Importer un thème',
     'thm.importUrl': 'Importer (URL)',
@@ -318,8 +329,8 @@ var BTTI18n = (function () {
     'cmd.debug': 'Diagnostics Unbanded (sélecteurs, DOM, état)',
     'cmd.version': "Affiche la version d'Unbanded",
     'cmd.clear': 'Efface les toasts affichés',
-    'cmd.react.desc': "Envoie un GIF « {cat} » à quelqu'un",
-    'cmd.react.usage': '/{cat} [user] — user requis en groupe',
+    'cmd.msglog': 'État / contrôle du logger de messages',
+    'cmd.msglog.usage': '/msglog [on|off|clear]',
     'cmd.8ball': 'Boule magique répond à ta question',
     'cmd.8ball.usage': '/8ball <question>',
     'cmd.roll': 'Lance des dés',
@@ -342,11 +353,6 @@ var BTTI18n = (function () {
     'pp.notFound': 'Utilisateur introuvable : {name}',
     'pp.noAvatar': "Pas d'avatar trouvé pour {name}",
     'pp.noGenerator': 'Générateur de GIF indisponible',
-    'rx.generating': "⏳ Recherche d'un GIF « {cat} » pour {who}…",
-    'rx.sent': '✅ GIF « {cat} » envoyé à {who}',
-    'rx.fallback': "⚠ GIF indisponible ({msg}) — rien n'a été envoyé",
-    'rx.needUser': "En groupe, l'utilisateur est requis : /{cat} @pseudo",
-    'rx.notFound': 'Utilisateur introuvable : {name}',
     'gm.needQuestion': 'Pose une question : /8ball est-ce que je gagne ?',
     'gm.badDice': 'Format invalide : /roll 2d20+5 (N ≤ 20 dés, M ≤ 1000 faces)',
     'gm.8ballOut': '🎱 {q} → {a}',
@@ -364,12 +370,22 @@ var BTTI18n = (function () {
     'tl.when.h': '{n} h',
     'tl.when.m': '{n} min',
     'tl.when.s': '{n} s',
+    'msglog.unknown': 'Inconnu',
+    'msglog.deletedLabel': 'Message supprimé',
+    'msglog.empty': '(message vide)',
+    'msglog.cleared': 'Archive des messages vidée',
+    'msglog.enabled': 'Logger de messages activé',
+    'msglog.disabled': 'Logger de messages désactivé',
+    'msglog.status': 'Logger de messages : {state} — {a} archivés, {d} suppressions détectées',
+    'msglog.stateOn': 'ACTIF',
+    'msglog.stateOff': 'INACTIF',
+    'msglog.usage': 'Usage : /msglog [on|off|clear]',
     'demo.title': 'Unbanded (mode démo)',
     'demo.desc': "Tu n'es pas sur band.us. Les actions réelles ne fonctionnent pas hors de BAND.",
     'demo.open': '⚙ Ouvrir Unbanded',
     'demo.input': '/help ou /pat puis Entrée',
     'css.placeholder': '/* votre CSS, appliqué en direct sur band.us */',
-    'about.desc': 'Unbanded — chargeur de plugins type Vencord pour BAND (band.us). Commandes : /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet : algorithme <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encodeur <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embarqué (aucun CDN, compatible CSP band.us).<br>GIF de réaction : <a href="https://nekos.best" target="_blank" rel="noopener" style="color:var(--btt-accent)">nekos.best</a> (contenu non commercial, crédit apprécié).<br>Licence MIT · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>',
+    'about.desc': 'Unbanded — chargeur de plugins type Vencord pour BAND (band.us). Commandes : /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet : algorithme <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encodeur <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embarqué (aucun CDN, compatible CSP band.us).<br>Licence MIT · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>',
     'thm.default': 'Violet (par défaut)',
     'thm.midnight': 'Minuit',
     'thm.dracula': 'Dracula',
@@ -457,10 +473,6 @@ var BTTI18n = (function () {
     var d = DICT[current] || DICT.en;
     var s = d['cmd.' + name];
     if (s == null && current !== 'en') s = DICT.en['cmd.' + name];
-    if (s == null && REACTION_RE.test(name)) {
-      s = d['cmd.react.desc'] || DICT.en['cmd.react.desc'];
-      if (s) s = s.split('{cat}').join(name);
-    }
     return s != null ? s : (fallback || '');
   }
 
@@ -469,10 +481,6 @@ var BTTI18n = (function () {
     var d = DICT[current] || DICT.en;
     var s = d['cmd.' + name + '.usage'];
     if (s == null && current !== 'en') s = DICT.en['cmd.' + name + '.usage'];
-    if (s == null && REACTION_RE.test(name)) {
-      s = d['cmd.react.usage'] || DICT.en['cmd.react.usage'];
-      if (s) s = s.split('{cat}').join(name);
-    }
     return s != null ? s : (fallback || '');
   }
 

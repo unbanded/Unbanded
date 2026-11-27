@@ -12,7 +12,7 @@ Unbanded doesn't modify BAND itself: it's a **customization layer** on top of th
 ## What it brings (Vencord-style)
 
 - **🔌 Plugins** — JS plugin loader (from URL or `.js` file), enable/disable, persistence, and auto-reload on startup. Documented API to write your own (see [Add Your Own Plugins](#add-your-own-plugins)).
-- **🎉 Built-in plugins** — 30+ instant commands: reaction GIFs (`/hug`, `/cuddle`, `/slap`, `/kiss`…), local mini-games (`/8ball`, `/roll`, `/coin`, `/choose`), tools (`/remind`, `/shrug`, `/tableflip`, `/lenny`), and `/pat` (authentic pet-pet GIF).
+- **🎉 Built-in plugins** — local commands: mini-games (`/8ball`, `/roll`, `/coin`, `/choose`), tools (`/remind`, `/shrug`, `/tableflip`, `/lenny`), `/pat` (authentic pet-pet GIF), and `/msglog` (message logger / deleted-message marker).
 - **🎨 Themes** — gallery of 10 themes, JSON import/export, instant application (CSS `--btt-*` variables), applied across band.us including the chat window (header, message bubbles, composer).
 - **💅 Custom CSS** — built-in editor, applied live across all of band.us.
 - **⌨️ `/slash` commands** — executed via Enter, Discord-style autocomplete (`/` + start → popup, `↑/↓` + `Tab`/`Enter`), `↑/↓` history, aliases (`/h` → `/help`…), detailed help (`/help <cmd>`).
@@ -37,13 +37,13 @@ Unbanded doesn't modify BAND itself: it's a **customization layer** on top of th
 | `src/petpet-hand.js` | 10 original hand frames (aDu/pet-pet-gif) in base64 — example plugin assets (generated) |
 | `src/vendor/gifenc.js` | **Embedded** GIF encoder (gifenc 1.0.3, MIT) — no CDN or worker, compatible with band.us CSP |
 | `src/petpet-gif.js` | GIF generator: **exact** aDu/pet-pet-gif algorithm (canvas + gifenc) — used by the example plugin |
-| `src/plugins/pet-pet.js` | Example built-in plugin: `/pat <@user>` sends an animated pet-pet GIF |
-| `src/plugins/reactions.js` | Built-in plugin: 18 fun reaction GIFs (`/hug`, `/cuddle`, `/slap`…) from the reaction bank (CDN with fallback) |
+| `src/plugins/pat.js` | Example built-in plugin: `/pat <@user>` sends an animated pet-pet GIF |
 | `src/plugins/games.js` | Built-in plugin: local mini-games (`/8ball`, `/roll`, `/coin`, `/choose`) |
 | `src/plugins/tools.js` | Built-in plugin: fun utilities (`/remind`, `/shrug`, `/tableflip`, `/lenny`) |
+| `src/plugins/deleted-messages.js` | Built-in plugin: message logger — archives messages and marks deleted ones in red (`/msglog`) |
 | `src/main.js` | Entry point — boots the adapter, the UI, the plugins and the slash commands (always loaded last by `build.js`) |
 | `src/core/i18n.js` | UI translations (`window.BTTI18n`) used by the panel, the settings page and the plugins |
-| `src/assets/reactions/` | Reaction bank — 18 commands × 10 anime GIFs (scraped from nekos.best at build time) + `manifest.json`; loaded at runtime from jsDelivr/Statically (same-origin fallback) |
+
 | `build.js` | Build script — concatenates the sources (ordered list) + userscript header into `unbanded.user.js` |
 | `manifest.json` | Package metadata (name, version, description, license) |
 | `logo.png` | Project logo — embedded as a data-URI `@icon` in the userscript header |
@@ -62,15 +62,11 @@ band client tamper/
 ├── src/
 │   ├── main.js                 # entry point (loaded last)
 │   ├── core/                   # adapter · storage · plugin-manager · themes · styles · commands · UI · i18n
-│   ├── plugins/                # pet-pet · reactions · games · tools
-│   ├── assets/reactions/       # 18 commands × 10 GIFs + manifest.json (reaction bank)
+│   ├── plugins/                # pat · games · tools · deleted-messages
 │   ├── petpet-gif.js           # GIF generator (aDu/pet-pet-gif algorithm)
 │   ├── petpet-hand.js          # 10 hand frames embedded in base64
 │   └── vendor/gifenc.js        # embedded GIF encoder (gifenc 1.0.3, MIT)
 └── tools/                      # dev scripts (not shipped in the userscript)
-    ├── fetch_reaction_gifs.py  # scrape 10 GIFs/command from nekos.best (clears each folder first)
-    ├── build_assets.py         # fallback: generate the 180 reaction GIFs offline (Pillow)
-    ├── gen_reaction_bank.py    # regenerate src/assets/reactions/manifest.json
     ├── embed-hand.js           # regenerate src/petpet-hand.js (pet0..pet9 frames)
     └── vendor-gifenc.js        # vendor gifenc → src/vendor/gifenc.js
 ```
@@ -101,17 +97,6 @@ band client tamper/
 
 All colors are **optional** (missing ones fall back to the default violet); format `#rgb` or `#rrggbb`. The `css` field lets you push the theme further (band.us overlays). Note: URL import depends on band.us's CSP (`connect-src`) — if the remote domain is blocked, use file import instead.
 
-## Reaction plugin (reaction bank)
-
-`src/plugins/reactions.js` is a built-in plugin that sends GIFs via commands like `/hug`, `/cuddle`, `/slap`, `/kiss`, etc. Instead of fetching at runtime from `api.waifu.pics` (network, CORS — the API and even the domain are now dead/repurposed), the assets live in the reaction bank `src/assets/reactions/`, downloaded **once at build time**:
-
-- **18 commands** — `hug`, `cuddle`, `slap`, `tickle`, `kiss`, `poke`, `bonk`, `dance`, `wave`, `blush`, `smile`, `smug`, `cry`, `nom`, `yeet`, `wink`, `laugh`, `happy`
-- **10 GIFs per command** — real anime GIFs scraped from [nekos.best](https://nekos.best) by `tools/fetch_reaction_gifs.py` (each folder is cleared first; 10 GIF89a files, `01.gif`…`10.gif`)
-- **Manifest** — `src/assets/reactions/manifest.json` (18 commands × 10 files)
-- **Runtime loading** — the bank is fetched from an **absolute CDN URL** (jsDelivr → Statically → same-origin fallback), *not* from a path relative to `band.us`: the client is a SPA and answers unknown paths with its HTML fallback and an HTTP 200, which made `response.json()` throw (`GIF unavailable (Reaction bank not found)`). Manifests are validated (must parse as JSON) and GIFs are validated (must have an image content type) before being used, and the filename is sanitized.
-- **Fallback** — `tools/build_assets.py` (Pillow) can regenerate tiny 64×64 placeholder GIFs fully offline if you can't reach the API. If every source fails, a toast explains why and nothing is sent.
-
-The `/pat` command remains dedicated to `pet-pet.js` and is untouched.
 
 ## ⚠️ Adapting to BAND selectors
 
@@ -137,13 +122,6 @@ Requires Node.js. The result is `unbanded.user.js`.
 
 The sources are concatenated **in the order defined in `build.js`** (`src/main.js` is always last). Handy dev scripts:
 
-```bash
-python tools/fetch_reaction_gifs.py           # scrape 10 GIFs/command from nekos.best (build time)
-python tools/gen_reaction_bank.py             # regenerate the bank manifest.json
-python tools/build_assets.py                  # fallback: regenerate the GIFs offline (Pillow)
-```
-
-> nekos.best enforces a global rate limit (~200 requests/min): `fetch_reaction_gifs.py` paces itself and fails fast on a long `Retry-After` — just rerun it later for the missing commands (`python tools/fetch_reaction_gifs.py hug cry`).
 
 ## License
 
@@ -151,7 +129,6 @@ MIT — see [LICENSE](LICENSE).
 
 Third-party credits:
 
-- **Reaction GIFs** bundled in `src/assets/reactions/` come from **[nekos.best](https://nekos.best)** (fetched once at build time via its API). Attribution is *not required but appreciated* per their [FAQ](https://docs.nekos.best/getting-started/faq.html); their [Terms and Conditions](https://docs.nekos.best/legal/tos.html) apply — **non-commercial use only**, and credits/attribution must not be removed or obscured. The MIT license covers the Unbanded code, not those GIF assets (all rights remain with their respective creators).
 - The pet-pet plugin is inspired by [aDu/pet-pet-gif](https://github.com/aDu/pet-pet-gif) (MIT); the embedded GIF encoder is [gifenc](https://github.com/mattdesl/gifenc) (MIT).
 
 ## Translations (AI)

@@ -119,7 +119,12 @@ BandUI.prototype._hookCommandAutocomplete = function () {
     const matches = [];
     for (const entry of self.pm.commands) {
       const name = entry[0], cmd = entry[1];
-      if (String(name).toLowerCase().indexOf(frag) === 0) matches.push({ name: name, desc: cmd.desc || '' });
+      if (String(name).toLowerCase().indexOf(frag) !== 0) continue;
+      try {
+        var pEntry = cmd && cmd.pluginId ? self.pm.plugins.get(cmd.pluginId) : null;
+        if (pEntry && pEntry.enabled === false) continue;
+      } catch (e) {}
+      matches.push({ name: name, desc: cmd.desc || '' });
     }
     matches.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     self._acRender(el, frag, matches.slice(0, 8), 0);

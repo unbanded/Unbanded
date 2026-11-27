@@ -75,10 +75,15 @@ class PluginManager {
    * @param {string} url  URL http(s) OU identifiant fichier (ex: "file:mon-plugin.js")
    * @param {object} opts { enabled, code, source } - code: JS brut (import fichier), source: 'url'|'file'
    */
-  async loadPlugin(url, { enabled = true, code = null, source = null } = {}) {
+  async loadPlugin(url, opts = {}) {
+    const enabled = opts.enabled !== undefined ? opts.enabled : true;
+    let code = opts.code || null;
+    const source = opts.source || null;
     if (this.plugins.has(url)) {
+      const existing = this.plugins.get(url);
+      if (opts.enabled !== undefined) existing.enabled = enabled;
       this.adapter.log('Plugin déjà chargé :', url);
-      return this.plugins.get(url);
+      return existing;
     }
     this.adapter.log('Chargement du plugin :', url);
     if (!code) {
@@ -150,7 +155,9 @@ class PluginManager {
 
   setEnabled(url, enabled) {
     const entry = this.plugins.get(url);
-    if (entry) entry.enabled = enabled;
+    if (!entry) return;
+    entry.enabled = !!enabled;
+    try { this.adapter.log('Plugin ' + (entry.enabled ? 'activé' : 'désactivé') + ' :', entry.spec && entry.spec.name || url); } catch (e) {}
     this._persist();
     this._refreshLists();
   }
@@ -196,6 +203,14 @@ class PluginManager {
     const args = (match[2] || '').trim().split(/\s+/).filter(Boolean);
     const cmd = this.commands.get(name);
     if (!cmd) return false;
+    const entry = this.plugins.get(cmd.pluginId);
+    if (entry && entry.enabled === false) {
+      try {
+        const msg = (window.BTTI18n && window.BTTI18n.t) ? window.BTTI18n.t('plg.cmdDisabled', 'Plugin disabled: {name}', { name: (entry.spec && entry.spec.name) || cmd.pluginId }) : 'Plugin disabled';
+        if (window.__BTT_toast) window.__BTT_toast(msg, 'error');
+      } catch (e) {}
+      return true;
+    }
     const ctx = this._makeContext(cmd.pluginId || 'builtin');
     const info = Object.assign({}, ctx, messageInfo || {}, { plugin: this.plugins.get(cmd.pluginId) });
     try {
@@ -225,7 +240,10 @@ class PluginManager {
     try {
       const list = [];
       for (const entry of this.plugins.values()) {
-        if (entry.builtin) continue; // les plugins intégrés ne sont pas persistés
+        if (entry.builtin) {
+          list.push({ id: entry.url, source: 'builtin', builtin: true, enabled: entry.enabled !== false });
+          continue;
+        }
         list.push({
           id: entry.url,
           source: entry.source || 'url',
@@ -245,6 +263,11 @@ class PluginManager {
     for (const item of list) {
       if (!item || !item.id) continue;
       try {
+        if (item.builtin || item.source === 'builtin') {
+          const existing = this.plugins.get(item.id);
+          if (existing) existing.enabled = item.enabled !== false;
+          continue;
+        }
         if (item.source === 'file') {
           if (!item.code) continue;
           await this.loadPlugin(item.id, { code: item.code, source: 'file', enabled: item.enabled !== false });

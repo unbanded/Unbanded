@@ -1,14 +1,14 @@
 /**
- * Plugin par défaut "pet-pet" inspiré de https://github.com/aDu/pet-pet-gif
+ * Plugin par défaut "pat" inspiré de https://github.com/aDu/pet-pet-gif
  * Commande : /pat [user]
  *   - en DM : pas besoin de user (cible la personne de la conversation)
  *   - en groupe : user requis (mention @pseudo ou nom)
  */
 (function () {
   var PLUGIN = {
-    name: 'pet-pet',
+    name: 'pat',
     version: '1.0.0',
-    description: "Generates a pet-pet GIF to send in the conversation (aDu/pet-pet-gif)", descriptionKey: "plg.desc.petpet",
+    description: "Generates a pet-pet GIF to send in the conversation (aDu/pet-pet-gif)", descriptionKey: "plg.desc.pat",
     onLoad: function (ctx) {
       var self = this;
       var T = function (k, p, fb) { try { if (window.BTTI18n && window.BTTI18n.t) { var s = window.BTTI18n.t(k, p); if (s && s !== k) return s; } } catch (e) {} return fb; };
@@ -56,6 +56,7 @@
       }
     }
   };
-  window.PluginPetPet = PLUGIN;
+  window.PluginPat = PLUGIN;
+  window.PluginPetPet = PLUGIN; // alias rétro-compat
   if (typeof module !== 'undefined' && module.exports) module.exports = PLUGIN;
 })();

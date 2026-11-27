@@ -7,7 +7,7 @@ function registerBuiltInCommands(pm) {
   var BTT_VERSION = 'dev';
   try { if (window.BTT_VERSION) BTT_VERSION = window.BTT_VERSION; } catch (e) {}
   pm.registerCommand('pat', 'Sends a pet-pet GIF to someone', async () => {
-    // Redondant : le plugin pet-pet (chargé juste après) remplace ce stub.
+    // Redondant : le plugin pat (chargé juste après) remplace ce stub.
   }, '/pat [user] — required in group chats');
 
   pm.registerCommand('help', 'Shows the available commands', async (args, info) => {
