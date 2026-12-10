@@ -70,6 +70,14 @@ function registerBuiltInCommands(pm) {
       'input[type=file] : ' + fileInputs,
       'Plugins: ' + pm.plugins.size + ' | Commands: ' + Array.from(pm.commands.keys()).join(', ')
     ];
+    try {
+      var wl = window.__BTT_themeWriteLog || [];
+      lines.push('Theme: active=' + window.BTTStore.get('activeTheme', null) + ' intent=' + window.BTTStore.get('themeIntent', null) + ' resets=' + wl.length);
+      if (wl.length) {
+        var lastW = wl[wl.length - 1];
+        lines.push('Dernier reset (' + lastW.kind + ') : ' + String(lastW.stack || '').slice(0, 300));
+      }
+    } catch (eThemeDbg) {}
     const text = lines.join('\n');
     console.log('[Unbanded][debug]\n' + text);
     try {
@@ -92,6 +100,46 @@ function registerBuiltInCommands(pm) {
       if (ui && ui._acHide) ui._acHide();
     } catch (e) {}
   });
+
+  pm.registerCommand('theme', 'Applies a theme by id (/theme tokyo-night) or lists them', async (args, info) => {
+    var T = window.BTTThemes;
+    var S = window.BTTStore;
+    var toast = window.__BTT_toast || function (m) { try { info.api.log(m); } catch (e) {} };
+    var q = String((args && args[0]) || '').trim();
+    if (!T || !S) { toast('Thèmes indisponibles', 'error'); return; }
+    if (!q || q === 'list') {
+      var cur = S.get('activeTheme', 'default');
+      var intent = S.get('themeIntent', null);
+      var all = T.list();
+      var v2count = 0;
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].schema === 2 || all[i].palette || all[i].components || all[i].vars) v2count++;
+      }
+      toast('Thème actif : ' + cur + ' · intent : ' + intent +
+        ' · ' + all.length + ' thèmes (' + v2count + ' v2)\n' +
+        all.map(function (t) { return t.id; }).join(', '));
+      return;
+    }
+    if (q === 'reset' || q === 'default') {
+      T.apply('default', 'settings');
+      toast('Thème : site default');
+      return;
+    }
+    if (!T.get(q)) { toast('Thème inconnu : ' + q, 'error'); return; }
+    var applied = T.apply(q, 'settings');
+    try { T.guard(); } catch (eG) {}
+    var tokens = 0;
+    try {
+      var r = T.resolve(applied);
+      tokens = Object.keys(r.colors).length + Object.keys(r.palette).length;
+      for (var c in r.components) {
+        if (Object.prototype.hasOwnProperty.call(r.components, c)) tokens += Object.keys(r.components[c]).length;
+      }
+      tokens += Object.keys(r.radius).length + Object.keys(r.font).length + Object.keys(applied.vars || {}).length;
+    } catch (eTk) {}
+    toast('Thème appliqué : ' + applied.name + ' (' + applied.id + ') · ' +
+      (applied.schema === 2 ? 'v2' : 'v1') + (tokens ? ' · ' + tokens + ' tokens' : ''), 'ok');
+  }, '/theme [id|list|reset]');
 
   // Alias historique : /btdbg continue de fonctionner après le renommage en /debug.
   try { if (pm.registerAlias) pm.registerAlias('btdbg', 'debug'); } catch (eAlias) {}

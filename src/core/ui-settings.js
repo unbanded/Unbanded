@@ -32,7 +32,7 @@ BandUI.prototype._injectSettings = function () {
 };
 
 BandUI.prototype._settingsMarkup = function () {
-  var v = window.BTT_VERSION || '1.9.1';
+  var v = window.BTT_VERSION || '1.10.5';
   var _t = function (k, def, params) { try { if (window.BTTI18n && typeof window.BTTI18n.t === 'function') { var s = window.BTTI18n.t(k, params); if (s != null && s !== k) return s; } } catch (e) {} return def; };
   return '' +
   '<div class="bt-set-win" role="dialog" aria-modal="true" aria-label="' + _t('settings.title', 'Unbanded Settings') + '">' +
@@ -95,8 +95,9 @@ BandUI.prototype._settingsMarkup = function () {
               '<input type="text" id="bt-set-theme-url" placeholder="https://example.com/my-theme.json">' +
               '<button type="button" class="bt-btn" data-act="add-theme-url">' + _t('thm.importUrl', 'Import (URL)') + '</button>' +
               '<button type="button" class="bt-btn bt-btn-ghost" data-act="import-theme-file">' + _t('thm.importFile', 'Import a .json file') + '</button>' +
+              '<button type="button" class="bt-btn bt-btn-ghost" data-act="theme-template">' + _t('thm.template', 'Modèle V2 (.json)') + '</button>' +
             '</div>' +
-            '<div class="bt-set-hint">' + _t('thm.hint', 'Format: <code>{"name":"...","colors":{...},"css":"/* optional */"}</code> — missing colors fall back to the default violet.') + '</div>' +
+            '<div class="bt-set-hint">' + _t('thm.hint2', 'Format v2 : <code>schema:2</code> + <code>colors</code>, <code>palette</code>, <code>components</code>, <code>radius</code>, <code>font</code>, <code>vars</code>, <code>css</code>. Les thèmes v1 (<code>colors</code> + <code>css</code>) restent 100 % supportés.') + '</div>' +
           '</div>' +
           '<div class="bt-set-card"><h3>' + _t('thm.title', 'Themes') + '</h3>' +
           '<label class="bt-set-switch" style="margin-bottom:10px"><input type="checkbox" data-act="opt-theme-site">' + _t('thm.site', 'Apply the theme to the whole band.us site') + '</label>' +
@@ -122,6 +123,7 @@ BandUI.prototype._settingsMarkup = function () {
           '<div class="bt-set-card">' +
             '<div class="bt-set-hint">' + _t('about.desc', 'Unbanded — Vencord-style plugin loader for BAND (band.us). Commands: /pat · /help · /plugins · /settings · /debug.<br>GIF pet-pet: algorithm <a href="https://github.com/aDu/pet-pet-gif" target="_blank" rel="noopener" style="color:var(--btt-accent)">aDu/pet-pet-gif</a> + encoder <a href="https://github.com/mattdesl/gifenc" target="_blank" rel="noopener" style="color:var(--btt-accent)">gifenc</a> embedded (no CDN, CSP-compatible band.us).<br>MIT License · <a href="https://github.com/HYPE115/Unbanded" target="_blank" rel="noopener" style="color:var(--btt-accent)">github.com/HYPE115/Unbanded</a>') + '</div>' +
             '<div class="bt-set-row"><span class="bt-badge" id="bt-set-stat-plugins">? plugins</span><span class="bt-badge" id="bt-set-stat-commands">? commands</span><span class="bt-badge" id="bt-set-stat-themes">? themes</span></div>' +
+            '<div class="bt-set-hint" id="bt-set-stat-theme-state">?</div>' +
           '</div>' +
         '</section>' +
 
@@ -199,6 +201,8 @@ BandUI.prototype._injectSettingsCss2 = function () {
     '.bt-plugin-switch input:checked + .bt-plugin-slider:before{transform:translateX(18px)}' +
     '.bt-plugin-switch-builtin{opacity:.85}' +
     '.bt-set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}' +
+    '.bt-theme-section{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}' +
+    '.bt-theme-section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--btt-muted,#aab7c4);padding:2px 0}' +
     '.bt-theme-card{border:1px solid var(--btt-border,#3d4f60);border-radius:10px;padding:12px;background:var(--btt-bg,#232f3e);display:flex;flex-direction:column;gap:8px}' +
     '.bt-theme-card.bt-theme-active{border-color:var(--btt-accent,#6c5ce7);box-shadow:0 0 0 1px var(--btt-accent,#6c5ce7)}' +
     '.bt-theme-name{font-weight:600;font-size:13px}' +
@@ -288,6 +292,16 @@ BandUI.prototype._renderSettingsAbout = function () {
   if (c) c.textContent = _t2('about.commands', { n: this.pm.commands.size });
   var t = document.getElementById('bt-set-stat-themes');
   if (t) t.textContent = _t2('about.themes', { n: window.BTTThemes.list().length });
+  var st = document.getElementById('bt-set-stat-theme-state');
+  if (st) {
+    var active = null, intent = null, accent = '';
+    try { active = window.BTTStore.get('activeTheme', null); } catch (e1) {}
+    try { intent = window.BTTStore.get('themeIntent', null); } catch (e2) {}
+    try { accent = getComputedStyle(document.documentElement).getPropertyValue('--btt-accent').trim(); } catch (e3) {}
+    var writes = 0;
+    try { writes = (window.__BTT_themeWriteLog || []).length; } catch (e4) {}
+    st.textContent = 'Version ' + (window.BTT_VERSION || '?') + ' · activeTheme=' + active + ' · intent=' + intent + ' · accent=' + (accent || '(none)') + ' · resets=' + writes;
+  }
 };
 
 
@@ -357,52 +371,91 @@ BandUI.prototype.renderSettingsThemes = function () {
   var c = document.getElementById('bt-set-theme-grid');
   if (!c) return;
   c.innerHTML = '';
+  c.style.display = 'block';
   var cb = document.querySelector ? document.querySelector('#bt-settings [data-act="opt-theme-site"]') : null;
   if (cb) { try { cb.checked = window.BTTStore.get('themeSite', true) !== false; } catch (e) {} }
   var activeId = 'default';
   try { activeId = window.BTTStore.get('activeTheme', 'default'); } catch (e) {}
+  if (activeId === 'catppuccin') activeId = 'catppuccin-mocha';
   var themes = window.BTTThemes.list();
-  for (var i = 0; i < themes.length; i++) {
-    var t = themes[i];
-    var card = document.createElement('div');
-    card.className = 'bt-theme-card' + (t.id === activeId ? ' bt-theme-active' : '');
-    var merged = {};
-    var defaults = window.BTTThemes.DEFAULT_COLORS;
-    for (var k in defaults) if (Object.prototype.hasOwnProperty.call(defaults, k)) merged[k] = defaults[k];
-    if (t.colors) for (var k2 in t.colors) if (Object.prototype.hasOwnProperty.call(t.colors, k2)) merged[k2] = t.colors[k2];
-    var dots = '';
-    var dotKeys = ['accent', 'bg', 'surface', 'text'];
-    for (var d = 0; d < dotKeys.length; d++) dots += '<span class="bt-dot" style="background:' + merged[dotKeys[d]] + '"></span>';
-    card.innerHTML = '<div class="bt-theme-name">' + escapeHtml(_t('thm.' + t.id, t.name)) + (t.id === activeId ? ' ✓' : '') + '</div>' +
-      '<div class="bt-theme-meta">' + escapeHtml(t.author || _t('thm.unknown', 'unknown')) + (t.version ? ' · v' + escapeHtml(t.version) : '') + (t.builtin ? ' · ' + _t('thm.builtin', 'built-in') : ' · ' + _t('thm.importedLabel', 'imported')) + '</div>' +
-      '<div class="bt-dots">' + dots + '</div>';
-    var actions = document.createElement('div');
-    actions.className = 'bt-set-actions';
-    var applyBtn = document.createElement('button');
-    applyBtn.type = 'button';
-    applyBtn.className = 'bt-btn bt-btn-sm';
-    applyBtn.textContent = t.id === activeId ? _t('thm.applied', 'Applied') : _t('thm.apply', 'Apply');
-    applyBtn.setAttribute('data-act', 'theme-apply');
-    applyBtn.setAttribute('data-id', t.id);
-    actions.appendChild(applyBtn);
-    var exp = document.createElement('button');
-    exp.type = 'button';
-    exp.className = 'bt-btn bt-btn-ghost bt-btn-sm';
-    exp.textContent = _t('thm.export', 'Export');
-    exp.setAttribute('data-act', 'theme-export');
-    exp.setAttribute('data-id', t.id);
-    actions.appendChild(exp);
-    if (!t.builtin) {
-      var rm = document.createElement('button');
-      rm.type = 'button';
-      rm.className = 'bt-btn bt-btn-danger bt-btn-sm';
-      rm.textContent = _t('thm.delete', 'Delete');
-      rm.setAttribute('data-act', 'theme-remove');
-      rm.setAttribute('data-id', t.id);
-      actions.appendChild(rm);
+  var groups = [
+    { key: 'dark', label: _t('thm.sectionDark', 'Dark themes') },
+    { key: 'light', label: _t('thm.sectionLight', 'Light themes') }
+  ];
+  function themeMode(t) {
+    if (t && t.mode === 'light') return 'light';
+    if (t && t.mode === 'dark') return 'dark';
+    if (t && t.id === 'light') return 'light';
+    var bg = (t && t.colors && t.colors.bg) || (window.BTTThemes.DEFAULT_COLORS && window.BTTThemes.DEFAULT_COLORS.bg) || '#232f3e';
+    var hex = String(bg).replace('#', '');
+    if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+    var r = parseInt(hex.slice(0,2),16), g = parseInt(hex.slice(2,4),16), b = parseInt(hex.slice(4,6),16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return 'dark';
+    return ((r*299 + g*587 + b*114) / 1000) > 150 ? 'light' : 'dark';
+  }
+  for (var gi = 0; gi < groups.length; gi++) {
+    var g = groups[gi];
+    var list = [];
+    for (var i = 0; i < themes.length; i++) if (themeMode(themes[i]) === g.key) list.push(themes[i]);
+    if (!list.length) continue;
+    var section = document.createElement('div');
+    section.className = 'bt-theme-section';
+    var title = document.createElement('div');
+    title.className = 'bt-theme-section-title';
+    title.textContent = g.label + ' (' + list.length + ')';
+    section.appendChild(title);
+    var grid = document.createElement('div');
+    grid.className = 'bt-set-grid';
+    for (var j = 0; j < list.length; j++) {
+      var t = list[j];
+      var card = document.createElement('div');
+      card.className = 'bt-theme-card' + (t.id === activeId ? ' bt-theme-active' : '');
+      var merged = {};
+      var defaults = window.BTTThemes.DEFAULT_COLORS;
+      for (var k in defaults) if (Object.prototype.hasOwnProperty.call(defaults, k)) merged[k] = defaults[k];
+      if (t.colors) for (var k2 in t.colors) if (Object.prototype.hasOwnProperty.call(t.colors, k2)) merged[k2] = t.colors[k2];
+      var dots = '';
+      var dotKeys = ['accent', 'bg', 'surface', 'text'];
+      for (var d = 0; d < dotKeys.length; d++) dots += '<span class="bt-dot" style="background:' + merged[dotKeys[d]] + '"></span>';
+      var isV2 = t.schema === 2 || !!(t.palette || t.components || t.vars || t.radius || t.font);
+      var customCount = 0;
+      if (t.palette) customCount += Object.keys(t.palette).length;
+      if (t.components) for (var cc in t.components) if (Object.prototype.hasOwnProperty.call(t.components, cc)) customCount += Object.keys(t.components[cc]).length;
+      if (t.vars) customCount += Object.keys(t.vars).length;
+      var v2meta = isV2 ? ' · v2' + (customCount ? ' (' + customCount + ')' : '') : '';
+      card.innerHTML = '<div class="bt-theme-name">' + escapeHtml(_t('thm.' + t.id, t.name)) + (t.id === activeId ? ' ✓' : '') + '</div>' +
+        '<div class="bt-theme-meta">' + escapeHtml(t.author || _t('thm.unknown', 'unknown')) + (t.version ? ' · v' + escapeHtml(t.version) : '') + (t.builtin ? ' · ' + _t('thm.builtin', 'built-in') : ' · ' + _t('thm.importedLabel', 'imported')) + v2meta + '</div>' +
+        '<div class="bt-dots">' + dots + '</div>';
+      var actions = document.createElement('div');
+      actions.className = 'bt-set-actions';
+      var applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = 'bt-btn bt-btn-sm';
+      applyBtn.textContent = t.id === activeId ? _t('thm.applied', 'Applied') : _t('thm.apply', 'Apply');
+      applyBtn.setAttribute('data-act', 'theme-apply');
+      applyBtn.setAttribute('data-id', t.id);
+      actions.appendChild(applyBtn);
+      var exp = document.createElement('button');
+      exp.type = 'button';
+      exp.className = 'bt-btn bt-btn-ghost bt-btn-sm';
+      exp.textContent = _t('thm.export', 'Export');
+      exp.setAttribute('data-act', 'theme-export');
+      exp.setAttribute('data-id', t.id);
+      actions.appendChild(exp);
+      if (!t.builtin) {
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'bt-btn bt-btn-danger bt-btn-sm';
+        rm.textContent = _t('thm.delete', 'Delete');
+        rm.setAttribute('data-act', 'theme-remove');
+        rm.setAttribute('data-id', t.id);
+        actions.appendChild(rm);
+      }
+      card.appendChild(actions);
+      grid.appendChild(card);
     }
-    card.appendChild(actions);
-    c.appendChild(card);
+    section.appendChild(grid);
+    c.appendChild(section);
   }
 };
 
@@ -490,9 +543,28 @@ BandUI.prototype._settingsClick = function (e) {
       });
       return;
     case 'theme-apply': {
-      var applied = window.BTTThemes.apply(id);
+      var applied = window.BTTThemes.apply(id, 'settings');
       toast(_t('thm.appliedToast', 'Theme applied: {name}', { name: applied.name }), 'ok');
       this.renderSettingsThemes();
+      return;
+    }
+    case 'theme-template': {
+      try {
+        var tpl = window.BTTThemes.template();
+        var tplText = JSON.stringify(tpl, null, 2);
+        var tplBlob = new Blob([tplText], { type: 'application/json' });
+        var tplUrl = URL.createObjectURL(tplBlob);
+        var tplA = document.createElement('a');
+        tplA.href = tplUrl;
+        tplA.download = 'btt-theme-v2-template.json';
+        document.body.appendChild(tplA);
+        tplA.click();
+        tplA.remove();
+        setTimeout(function () { try { URL.revokeObjectURL(tplUrl); } catch (eTpl) {} }, 1000);
+        toast(_t('thm.templateSaved', 'Modèle V2 exporté'), 'ok');
+      } catch (errTpl) {
+        toast(_t('thm.templateFailed', 'Export du modèle impossible : {msg}', { msg: errTpl.message }), 'error');
+      }
       return;
     }
     case 'theme-export':
@@ -587,7 +659,7 @@ BandUI.prototype._settingsChange = function (e) {
     window.BTTStore.set('startupToast', !!t.checked);
   } else if (act === 'opt-theme-site') {
     window.BTTStore.set('themeSite', !!t.checked);
-    try { window.BTTThemes.applyActive(); } catch (e) {}
+    try { window.BTTThemes.applyActive('settings-opt'); } catch (e) {}
   } else if (act === 'opt-toast-duration') {
     window.BTTStore.set('toastDuration', Math.max(1, parseInt(t.value, 10) || 5));
   } else if (act === 'opt-lang') {
@@ -694,8 +766,9 @@ BandUI.prototype._resetAll = function () {
     for (var i = 0; i < ids.length; i++) this.pm.unloadPlugin(ids[i]);
     window.BTTStyles.clear();
     window.BTTStore.remove('themes');
-    window.BTTStore.set('activeTheme', 'default');
-    window.BTTThemes.apply('default');
+    window.BTTStore.remove('themeIntent');
+    window.BTTStore.set('activeTheme', 'default', { allowDefault: true });
+    window.BTTThemes.apply('default', 'reset');
     window.BTTStore.remove('plugins');
     window.BTTStore.remove('startupToast');
     window.BTTStore.remove('toastDuration');

@@ -2,5 +2,6 @@
 - [X] add emoji picker button + bouton de recehrceh d'emoji (v1.9.0 — src/core/ui-emoji.js)
 - [X] clear les fichier inutiles
 - [X] ajouter une license (LICENSE, MIT)
-- le theme par defaut doit etre celui du site
-- le fait d'appliquer le css a tout le site ne marche plus
+- [X] le theme par defaut doit etre celui du site (v1.10.5 — apply('default') retire toutes les variables)
+- [X] le fait d'appliquer le css a tout le site ne marche plus (v1.10.5 — siteCss() v2 + injection #bt-theme-site)
+- [X] système de thèmes v2 : palette, composants, rayons, polices, vars, css — rétrocompatible v1 (v1.10.5)
